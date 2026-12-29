@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>زحمة</title>
+<style>
+html,body{height:100%;margin:0;background:#181513;color:#ffc812;font:700 18px Cairo,Tahoma,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{flex:1;min-height:0;max-width:100%;aspect-ratio:3/5}
+p{margin:6px}
+</style></head><body>
+<p id="s"></p><label style="border:2px solid;border-radius:10px;padding:4px 14px;margin-bottom:4px">اختار صورة اللاعب<input id="f" type="file" accept="image/*" hidden></label><canvas id="c" width="300" height="500"></canvas><p>دوس يمين أو شمال عشان تغيّر الحارة</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),s=document.getElementById('s');
+let lane,cars,score,speed,gap,state='start',last=0,best=0;
+try{best=+localStorage.getItem('zahma')||0}catch(e){}
+const face=new Image();
+try{const d=localStorage.getItem('zahma-face');if(d)face.src=d}catch(e){}
+document.getElementById('f').onchange=e=>{const file=e.target.files[0];if(!file)return;const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const k=document.createElement('canvas');k.width=k.height=160;const m=Math.min(i.width,i.height);k.getContext('2d').drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,160,160);const d=k.toDataURL('image/jpeg',.85);face.src=d;try{localStorage.setItem('zahma-face',d)}catch(x){}URL.revokeObjectURL(u)};i.src=u};
+function reset(){lane=1;cars=[];score=0;speed=180;gap=0;state='play'}
+function move(d){if(state!='play')return reset();lane=Math.max(0,Math.min(2,lane+d))}
+addEventListener('pointerdown',e=>e.target.closest('label,input')||move(e.clientX<innerWidth/2?-1:1));
+addEventListener('keydown',e=>{if(e.key=='ArrowLeft')move(-1);if(e.key=='ArrowRight')move(1)});
+function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function car(x,y,col){box(x-28,y-42,56,84,col);box(x-20,y-24,40,18,'#cfe8f0');box(x-20,y+14,40,12,'#cfe8f0');for(const dx of[-34,28]){box(x+dx,y-30,6,18,'#000');box(x+dx,y+14,6,18,'#000')}}
+function tuk(x,y){if(face.complete&&face.naturalWidth){box(x-40,y+6,12,30,'#000');box(x+28,y+6,12,30,'#000');g.save();g.beginPath();g.arc(x,y,36,0,7);g.clip();g.drawImage(face,x-36,y-36,72,72);g.restore();g.strokeStyle='#ffc812';g.lineWidth=5;g.beginPath();g.arc(x,y,36,0,7);g.stroke();return}box(x-4,y-46,8,14,'#000');box(x-18,y-38,36,24,'#ffc812');box(x-28,y-16,56,52,'#111');box(x-22,y-10,44,36,'#333');box(x-28,y+22,56,6,'#d7263d');box(x-36,y+12,8,24,'#000');box(x+28,y+12,8,24,'#000')}
+function text(t,y,sz){g.fillStyle='#fff';g.font='700 '+sz+'px Tahoma';g.textAlign='center';g.direction='rtl';g.fillText(t,150,y)}
+function frame(now){
+ const dt=Math.min((now-last)/1000,.05);last=now;
+ box(0,0,300,500,'#55504a');
+ const off=state=='play'?(now*speed/1000)%60:0;
+ for(let y=-60+off;y<500;y+=60){box(99,y,4,30,'#fff6cf');box(199,y,4,30,'#fff6cf')}
+ if(state=='play'){
+  score+=dt*10;speed=Math.min(420,speed+dt*5);gap-=speed*dt;
+  if(gap<=0){cars.push({l:Math.random()*3|0,y:-50,col:['#d7263d','#0b7a75','#3565c4','#eee'][Math.random()*4|0]});gap=210}
+  for(const k of cars){k.y+=speed*dt;if(k.l==lane&&Math.abs(k.y-420)<76){state='over';if(score>best){best=score|0;try{localStorage.setItem('zahma',best)}catch(e){}}}}
+  cars=cars.filter(k=>k.y<560);
+ }
+ if(cars)cars.forEach(k=>car(50+k.l*100,k.y,k.col));
+ tuk(50+(lane??1)*100,420);
+ if(state=='start'){text('زحمة',200,48);text('دوس عشان تبدأ',245,22)}
+ if(state=='over'){box(20,160,260,110,'#000c');text('خبطت!',205,40);text('دوس تلعب تاني',250,20)}
+ s.textContent='النقط: '+((score||0)|0)+' | أعلى نتيجة: '+(best|0);
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
